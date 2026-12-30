@@ -1,0 +1,12 @@
+BALUARTE - Instalación con GitHub Pages (gratis y con HTTPS)
+
+1. Descomprime el .zip.
+2. En github.com: botón "+" > New repository. Nombre: baluarte. Público. Create.
+3. Pulsa "uploading an existing file", arrastra los archivos de DENTRO de la carpeta y pulsa "Commit changes".
+4. Settings > Pages > Source: "Deploy from a branch". Branch: main, carpeta / (root). Save.
+5. Espera unos minutos. La dirección será https://TU-USUARIO.github.io/baluarte/
+6. Abre esa dirección en Safari del iPhone > Compartir > Añadir a pantalla de inicio.
+7. Abre Baluarte desde el icono y úsala siempre desde ahí.
+
+El código es público, pero no contiene datos tuyos: tus revisiones se guardan solo en el iPhone.
+Si borras la app de la pantalla de inicio, se pierde el historial.

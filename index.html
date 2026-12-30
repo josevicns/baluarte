@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baluarte">
+<meta name="theme-color" content="#14284b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Baluarte</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef0f3;--card:#fff;--ink:#17202e;--mut:#5a6576;--navy:#14284b;--stone:#c9ced8;--ok:#1d7a4f;--warn:#a85b00;--bad:#b3261e;--link:#1d55b0}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1526;--card:#16233b;--ink:#eef1f6;--mut:#a7b2c6;--stone:#33415c;--ok:#5fd39b;--warn:#f0ad4e;--bad:#ff8a80;--link:#8ab4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 14px}
+h1{margin:0;font:700 30px ui-serif,Georgia,serif}
+#estado{margin:4px 0 12px}
+#muro{display:flex;gap:4px;align-items:flex-end}
+#muro i{flex:1;height:22px;background:#ffffff30;border-radius:2px}
+#muro i:nth-child(odd){height:30px}
+#muro i.on{background:#7fe0ad}
+#muro i.mal{background:#ffb15c}
+main{max-width:640px;margin:auto;padding:12px}
+h2{font:700 21px ui-serif,Georgia,serif;margin:10px 4px}
+.c,details{background:var(--card);border-radius:10px;padding:14px;margin-bottom:10px}
+summary{font-weight:600;cursor:pointer}
+summary span{float:right;margin-left:8px}
+button,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--stone);background:var(--card);border-radius:8px;padding:10px 14px;margin:4px 4px 0 0;min-height:44px}
+button.p{background:var(--navy);color:#fff;border-color:var(--navy)}
+button.sel{outline:3px solid var(--link)}
+textarea{width:100%;min-height:130px;border:1px solid var(--stone);border-radius:8px;padding:10px;background:var(--bg)}
+a{color:var(--link)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:15px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--stone);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;margin:0;padding:14px 2px;font-size:14px;color:var(--mut)}
+nav button[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px var(--link)}
+</style>
+</head>
+<body>
+<header><h1>Baluarte</h1><p id="estado"></p><div id="muro" aria-hidden="true"></div></header>
+<main id="vista"></main>
+<nav id="nav"></nav>
+<script>
+'use strict';
+const CHEQUEOS=[
+['ios','iOS actualizado','Ajustes > General > Actualización de software. Instala lo pendiente y activa las actualizaciones automáticas.'],
+['claves','Contraseñas sin filtraciones','Abre la app Contraseñas > Seguridad. Cambia las filtradas o repetidas, empezando por banco y correo.'],
+['2fa','Doble factor en tu cuenta de Apple','Ajustes > tu nombre > Inicio de sesión y seguridad > Autenticación de doble factor. Actívala también en tu correo y banco.'],
+['disp','Solo tus dispositivos','Ajustes > tu nombre. Baja hasta la lista de dispositivos y elimina los que no reconozcas.'],
+['perfil','Sin perfiles ni VPN desconocidos','Ajustes > General > VPN y gestión de dispositivos. Elimina lo que no hayas instalado tú. Si compilas apps con Xcode, verás tu propio perfil de desarrollador: es normal.'],
+['safety','Comprobación de seguridad','Ajustes > Privacidad y seguridad > Comprobación de seguridad. Revisa quién y qué apps tienen acceso a tus datos.'],
+['robo','Protección en caso de robo','Ajustes > Face ID y código > Protección en caso de robo del dispositivo. Actívala.'],
+['buscar','Buscar mi iPhone activado','Ajustes > tu nombre > Buscar > Buscar mi iPhone.'],
+['filtro','Filtros contra fraudes','Ajustes > Apps > Safari: aviso de sitio web fraudulento. Ajustes > Apps > Mensajes: filtrado de remitentes desconocidos.'],
+['apps','Sin apps que no uses o no conozcas','Repasa la biblioteca de apps y borra las que no reconozcas. Desconfía de las que prometen limpiar virus.']];
+const URGENCIAS=[
+['He pulsado un enlace sospechoso',['Cierra la página. No escribas datos ni descargues nada.','Si apareció un perfil o una app nueva, elimínalo.','Actualiza iOS.','Si escribiste una contraseña, cámbiala entrando tú en la web oficial.']],
+['He dado datos del banco o la tarjeta',['Llama ya a tu banco, al número del reverso de la tarjeta, y bloquéala.','Cambia la clave de la banca online.','Guarda capturas del mensaje y de los cargos.','Denuncia ante la Policía o la Guardia Civil.']],
+['He dado una contraseña o un código SMS',['Cambia la contraseña desde la web oficial, y en todos los sitios donde la repitas.','Cierra las sesiones abiertas en esa cuenta.','Activa el doble factor.','Si era de WhatsApp, avisa a tus contactos.']],
+['He perdido el iPhone o me lo han robado',['Entra en icloud.com/find desde otro equipo y márcalo como perdido.','No lo quites de tu cuenta.','Pide a tu operadora que bloquee la SIM.','Denuncia y avisa a tu banco.']]];
+const $=id=>document.getElementById(id);
+function el(t,txt,cls){const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;return e}
+function leer(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function guardar(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('No se han podido guardar los datos en este iPhone.')}}
+let resp=leer('bal_resp',{}),hist=leer('bal_hist',[]),actual='rev';
+
+function cabecera(){
+ const m=$('muro');m.replaceChildren();
+ CHEQUEOS.forEach(([id])=>m.append(el('i','',resp[id]===true?'on':resp[id]===false?'mal':'')));
+ const bien=CHEQUEOS.filter(c=>resp[c[0]]===true).length;
+ let t=bien+' de '+CHEQUEOS.length+' piedras en su sitio.';
+ if(hist[0]){const d=Math.floor((Date.now()-hist[0].f)/864e5);t+=d>=30?' Toca repetir la revisión.':' Próxima revisión en '+(30-d)+' días.'}
+ $('estado').textContent=t;
+}
+function revision(v){
+ v.append(el('h2','Revisión'),el('p','Baluarte no puede leer tu iPhone: comprueba cada punto y marca lo que veas.','mut'));
+ CHEQUEOS.forEach(([id,tit,txt])=>{
+  const d=el('details'),s=el('summary',tit),marca=el('span');d.append(s);s.append(marca);
+  const pinta=()=>{marca.textContent=resp[id]===true?'✓':resp[id]===false?'!':'';marca.className=resp[id]?'ok':'warn'};
+  d.append(el('p',txt));
+  const bs=[['Está bien',true],['Falta',false]].map(([n,val])=>{const b=el('button',n,resp[id]===val?'sel':'');b.onclick=()=>{resp[id]=val;guardar('bal_resp',resp);bs.forEach(x=>x.className='');b.className='sel';pinta();cabecera()};return b});
+  d.append(...bs);pinta();v.append(d);
+ });
+ const g=el('button','Guardar revisión','p');
+ g.onclick=()=>{
+  const faltan=CHEQUEOS.filter(c=>resp[c[0]]===undefined).length;
+  if(faltan){aviso.textContent='Quedan '+faltan+' puntos sin marcar.';return}
+  hist.unshift({f:Date.now(),n:CHEQUEOS.filter(c=>resp[c[0]]).length,m:CHEQUEOS.filter(c=>!resp[c[0]]).map(c=>c[1])});
+  hist=hist.slice(0,24);guardar('bal_hist',hist);resp={};guardar('bal_resp',resp);ir('his');
+ };
+ const aviso=el('p','','warn');v.append(g,aviso);
+}
+const ACORTADORES=['bit.ly','tinyurl.com','t.co','goo.gl','is.gd','ow.ly','cutt.ly','rebrand.ly','shorturl.at','t.ly'];
+const MARCAS={correos:['correos.es'],santander:['bancosantander.es','santander.com'],bbva:['bbva.es','bbva.com'],caixa:['caixabank.es','caixabank.com'],bizum:['bizum.es'],apple:['apple.com'],icloud:['icloud.com','apple.com'],movistar:['movistar.es'],o2:['o2online.es'],amazon:['amazon.es','amazon.com'],netflix:['netflix.com'],paypal:['paypal.com','paypal.es'],hacienda:['agenciatributaria.gob.es'],dgt:['dgt.es','dgt.gob.es']};
+function analizar(texto){
+ const s=new Set(),t=texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const urls=texto.match(/(?:https?:\/\/|www\.)[^\s<>"]+|\b(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?:\/[^\s<>"]*)?/giu)||[];
+ urls.forEach(crudo=>{
+  const limpio=crudo.replace(/[.,;:!?)]+$/,'');
+  let u;try{u=new URL(/^https?:/i.test(limpio)?limpio:'https://'+limpio)}catch{s.add('Hay un enlace mal formado.');return}
+  const h=u.hostname.replace(/^www\./,'');
+  if(/^http:/i.test(limpio))s.add(h+': no usa conexión cifrada (http).');
+  if(u.username)s.add('El enlace usa "@" para disimular el destino real: '+h);
+  if(/^[\d.]+$|^\[/.test(h))s.add('El enlace va a una dirección numérica: '+h);
+  if(h.includes('xn--'))s.add(h+': usa caracteres que imitan otras letras.');
+  if(ACORTADORES.includes(h))s.add(h+': enlace acortado, oculta el destino.');
+  if(h.split('.').length>3)s.add(h+': demasiados subdominios.');
+  if(/\.(top|xyz|click|icu|cfd|sbs|zip|mov|buzz|rest)$/.test(h))s.add(h+': terminación frecuente en fraudes.');
+  const trozos=h.split(/[.-]/);
+  for(const [m,oficiales] of Object.entries(MARCAS)){
+   const nombra=m.length<5?trozos.includes(m):h.includes(m);
+   if(nombra&&!oficiales.some(o=>h===o||h.endsWith('.'+o)))s.add(h+': menciona "'+m+'" pero no es un dominio oficial de los que conozco.');
+  }
+ });
+ [[/urgente|inmediat|24 ?h|caduca|bloquead|suspendid|ultimo aviso/,'Mete prisa o amenaza.'],
+  [/contrasena|clave|pin\b|codigo|cvv|tarjeta|verifi|confirm[ea]/,'Habla de claves, códigos, tarjetas o verificaciones.'],
+  [/premio|ganado|sorteo|regalo|reembolso|herencia|inversion/,'Ofrece dinero o regalos.'],
+  [/multa|paquete|aduana|envio|impago|deuda/,'Usa un gancho habitual: paquete, multa o deuda.'],
+  [/(hola )?(mama|papa)\b|nuevo numero|bizum/,'Se parece al timo del familiar o del Bizum.']].forEach(([r,msg])=>{if(r.test(t))s.add(msg)});
+ return{s:[...s],urls:urls.length};
+}
+function analizador(v){
+ v.append(el('h2','Analizar mensaje o enlace'));
+ const c=el('div','','c'),a=el('textarea'),b=el('button','Analizar','p'),r=el('div');
+ a.placeholder='Pega aquí el SMS, correo o enlace (sin abrirlo)';a.setAttribute('aria-label','Mensaje o enlace');
+ b.onclick=()=>{r.replaceChildren();if(!a.value.trim()){r.append(el('p','Pega primero un texto.','warn'));return}
+  const {s,urls}=analizar(a.value);
+  r.append(el('h2',s.length>1?'Muy sospechoso':s.length?'Sospechoso':'Sin indicios evidentes',s.length>1?'bad':s.length?'warn':''));
+  const ul=el('ul');s.forEach(x=>ul.append(el('li',x)));r.append(ul,el('p',(s.length?'No pulses nada. ':'Esto no significa que sea seguro. ')+(urls?'':'No he encontrado enlaces. ')+'Ante la duda, entra tú en la web o app oficial.'))};
+ c.append(a,b,r);v.append(c,el('p','El análisis se hace en tu iPhone; el texto no se envía ni se guarda.','mut'));
+}
+function urgencia(v){
+ v.append(el('h2','Qué hacer ahora'));
+ URGENCIAS.forEach(([t,pasos])=>{const d=el('details'),ol=el('ol');pasos.forEach(p=>ol.append(el('li',p)));d.append(el('summary',t),ol);v.append(d)});
+ const c=el('div','INCIBE atiende gratis dudas de ciberseguridad en España. ','c'),a=el('a','Llamar al 017');a.href='tel:017';c.append(a);v.append(c);
+}
+function historial(v){
+ v.append(el('h2','Historial'));
+ if(!hist.length){v.append(el('p','Aún no hay revisiones. Completa la primera en Revisión.','c'));return}
+ hist.forEach(h=>{const d=el('details');d.append(el('summary',new Date(h.f).toLocaleDateString('es-ES')+': '+h.n+' de '+CHEQUEOS.length),el('p',h.m.length?'Faltaba: '+h.m.join(', ')+'.':'Todo en orden.'));v.append(d)});
+ const b=el('button','Borrar historial');b.onclick=()=>{if(confirm('¿Borrar todo el historial?')){hist=[];guardar('bal_hist',hist);ir('his')}};v.append(b);
+}
+const VISTAS={rev:['Revisión',revision],ana:['Analizar',analizador],urg:['Emergencia',urgencia],his:['Historial',historial]};
+function ir(k){
+ actual=k;const v=$('vista');v.replaceChildren();VISTAS[k][1](v);cabecera();
+ $('nav').replaceChildren(...Object.entries(VISTAS).map(([id,[n]])=>{const b=el('button',n);if(id===actual)b.setAttribute('aria-current','page');b.onclick=()=>ir(id);return b}));
+ scrollTo(0,0);
+}
+ir('rev');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
